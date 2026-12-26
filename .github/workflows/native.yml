@@ -20,7 +20,7 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y libcairo2-dev fonts-noto-cjk
+          sudo apt-get install -y libcairo2-dev fonts-noto-cjk poppler-utils
           curl -fsSL "$BASE/nihongo-linux-x64" -o nihongo
           echo 'ee15e1241940a28ab4dc84fb95015e1bb927b2450f43d6719fe491301a86d55d  nihongo' | sha256sum -c
           chmod +x nihongo

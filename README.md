@@ -12,3 +12,5 @@ P["作成"]("report.pdf",["WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
 ```
 
 検証: `python3 stress.py pdf /path/to/nihongo`。
+
+帳票/report("pages.pdf","月次集計",["売上 100","合計 100"]) は表題を各ページに再掲し、本文を実測幅で折り返し、ページ番号とPDFタイトルを付けます。元の write は長すぎる行をエラーにします。
