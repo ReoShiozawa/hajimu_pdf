@@ -4,6 +4,7 @@
   "version": "0.2.1",
   "description": "A4 PDF帳票の生成",
   "author": "HajimuProject開発チーム",
+  "license": "MIT",
   "language": "C++17",
   "entry": "hajimu_pdf.hjp",
   "platforms": [
