@@ -7,14 +7,27 @@ static cairo_status_t emit(void* out,const unsigned char* data,unsigned int coun
     catch(...){ return CAIRO_STATUS_WRITE_ERROR; }
     return CAIRO_STATUS_SUCCESS;
 }
+// LF・CRLF・CRは同じ論理改行。空行と末尾の改行は意図どおり残す。
+template<class Fn> static void eachLogicalLine(const string& text,Fn emitLine){
+    size_t begin=0;
+    for(size_t pos=0;pos<text.size();++pos){
+        if(text[pos]!='\r' && text[pos]!='\n') continue;
+        emitLine(text.substr(begin,pos-begin));
+        if(text[pos]=='\r' && pos+1<text.size() && text[pos+1]=='\n') ++pos;
+        begin=pos+1;
+    }
+    emitLine(text.substr(begin));
+}
 static Value writePdf(int argc,Args a){
     string path=str(a[0]);
-    vector<string> lines;
     bool report=argc==3;
     string title=report?str(a[1]):"";
     const auto& body=a[argc-1];
-    for(int i=0;i<len(body);i++) lines.push_back(str(at(body,i)));
-    check(!lines.empty(),"本文が空です");
+    int bodySize=len(body);
+    check(bodySize>0,"本文が空です");
+    auto forEachLine=[&](auto f){
+        for(int i=0;i<bodySize;i++) eachLogicalLine(str(at(body,i)),f);
+    };
     Output out(path);
     shared_ptr<cairo_surface_t> page(cairo_pdf_surface_create_for_stream(emit,&out,595,842),cairo_surface_destroy);
     shared_ptr<cairo_t> ctx(cairo_create(page.get()),cairo_destroy);
@@ -54,7 +67,7 @@ static Value writePdf(int argc,Args a){
             y+=20;
         };
         startPage();
-        for(const auto& line:lines){
+        forEachLine([&](const string& line){
             string part;
             // UTF-8の継続バイトでは分割せず、フォントの実際の幅で折り返す。
             for(size_t i=0;i<line.size();){
@@ -62,8 +75,6 @@ static Value writePdf(int argc,Args a){
                 while(end<line.size() && (line[end]&0xc0)==0x80) ++end;
                 string glyph=line.substr(i,end-i);
                 i=end;
-                if(glyph=="\r") continue;
-                if(glyph=="\n"){emitLine(part);part.clear();continue;}
                 cairo_text_extents_t ext{};
                 cairo_text_extents(cr,(part+glyph).c_str(),&ext);
                 check(!cairo_status(cr),"本文の文字を描画できません");
@@ -80,20 +91,20 @@ static Value writePdf(int argc,Args a){
                 part+=glyph;
             }
             emitLine(part);
-        }
+        });
     }else{
         cairo_set_font_size(cr,12);
         int y=54;
-        for(auto& line:lines){
+        forEachLine([&](const string& line){
             if(y>800 || line=="\f"){cairo_show_page(cr);y=54;}
-            if(line=="\f") continue;
+            if(line=="\f") return;
             cairo_text_extents_t box{};
             cairo_text_extents(cr,line.c_str(),&box);
             check(box.width<=505,"行が長すぎます。改行してください");
             cairo_move_to(cr,45,y);
             cairo_show_text(cr,line.c_str());
             y+=20;
-        }
+        });
     }
     cairo_show_page(cr);
     cairo_surface_finish(page.get());

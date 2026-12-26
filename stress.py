@@ -50,6 +50,9 @@ with tempfile.TemporaryDirectory() as tmp:
         threading.Thread(target=server.serve_forever,daemon=True).start()
         resources.callback(server.shutdown)
         code=code.replace("4444",str(server.server_port))
+    if pkg=="pdf":
+        code+='\nP["write"]("breaks.pdf",["A\\rB\\r\\nC\\nD"])'
+        code+='\nP["report"]("report-breaks.pdf","Line breaks",["A\\rB\\r\\nC\\nD"])'
     file=d/"run.jp"
     file.write_text(code.replace("./hajimu_",base.as_posix()+"/hajimu_"),encoding="utf-8")
     with resources:
@@ -72,6 +75,9 @@ with tempfile.TemporaryDirectory() as tmp:
         import shutil
         assert (d/"pages.pdf").read_bytes().startswith(b"%PDF")
         if shutil.which("pdftotext"):
+            for name in ("breaks.pdf","report-breaks.pdf"):
+                lines=subprocess.check_output(["pdftotext","-layout",str(d/name),"-"]).decode().splitlines()
+                assert [line.strip() for line in lines if line.strip() in {"A","B","C","D"}]==list("ABCD"),lines
             raw=subprocess.check_output(["pdftotext",str(d/"pages.pdf"),"-"]).decode("utf-8")
             pages=[p.strip() for p in raw.split("\f") if p.strip()]
             assert len(pages)==2 and "Item 39" in pages[1]
