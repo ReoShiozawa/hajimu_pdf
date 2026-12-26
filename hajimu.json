@@ -1,0 +1,17 @@
+{
+  "schema_version": 2,
+  "name": "hajimu_pdf",
+  "version": "0.1.0",
+  "description": "A4 PDF帳票の生成",
+  "author": "HajimuProject開発チーム",
+  "language": "C++17",
+  "entry": "hajimu_pdf.hjp",
+  "platforms": [
+    "macos",
+    "linux",
+    "windows"
+  ],
+  "dependencies": {},
+  "build": "make",
+  "repository": "https://github.com/ReoShiozawa/hajimu_pdf"
+}
