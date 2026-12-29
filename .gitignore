@@ -2,3 +2,12 @@
 *.o
 *.exe
 *.dll
+# Local output from examples/plot_report.jp
+/sales.png
+/sales.pdf
+/sales-preview.png
+/dose.png
+/heat.png
+/box.png
+/research.pdf
+/research-[123].png

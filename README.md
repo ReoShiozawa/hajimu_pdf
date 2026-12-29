@@ -1,6 +1,6 @@
 # hajimu_pdf
 
-PDF reports for Hajimu · [v0.2.1](https://github.com/ReoShiozawa/hajimu_pdf/releases/tag/v0.2.1) · [API](#api) · [技術資料](docs/usage.md) · [変更履歴](CHANGELOG.md)
+PDF reports for Hajimu · [v0.3.0](https://github.com/ReoShiozawa/hajimu_pdf/releases/tag/v0.3.0) · [API](#api) · [技術資料](docs/usage.md) · [変更履歴](CHANGELOG.md)
 
 文字列配列をA4のPDFにします。帳票では表題とページ番号が各ページに入り、長い行は描画幅で折り返されます。
 
@@ -43,12 +43,16 @@ report.pdf を開いて日本語の表示を確認します。日本語が四角
 
 ## API
 
+v0.3.0: [画像と表の帳票 / Reports with PNG and tables](docs/usage.md#rich_report)
+
 日本語名と英語名は同じ関数です。引数の順序も共通です。
 
 | 日本語 | 英語と引数 |
 |---|---|
 | `作成` | `write(path, lines)` |
 | `帳票` | `report(path, title, lines)` |
+| `複合帳票` | `rich_report(path, title, blocks)` |
+| [配置帳票](docs/usage.md#layout_report) | `layout_report(path, title, options, blocks)` |
 | `エラー` | `last_error()` |
 
 失敗時は次の操作の前に `P["エラー"]()` を確認してください。通常の戻り値が偽、空配列、0の場合と区別できます。制限とデータ形式は[技術資料](docs/usage.md)を参照してください。

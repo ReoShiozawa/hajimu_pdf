@@ -1,0 +1,14 @@
+取り込む "../plot/hajimu_plot.hjp" として G
+取り込む "./hajimu_pdf.hjp" として P
+
+変数 axes = [["x",[1,10,100,1000]],["xscale","log"],["yscale","log"],["yrange",[1,1000]],["errors",[[1,5,30,120]]],["xlabel","Dose (log10 scale)"],["ylabel","Response"],["title","用量反応 / Dose response"]]
+変数 a = G["chart"]("line",[["Mean",[3,20,100,500]]],axes,"dose.png")
+変数 b = G["グラフ"]("ヒートマップ",[["東京",[1,4,9]],["大阪",[5,3,7]],["札幌",[8,2,6]]],[["項目",["4月","5月","6月"]],["表題","観測値 / Observations"]],"heat.png")
+変数 c = G["chart"]("boxplot",[["Control",[1,2,3,4,5,6,12]],["Trial",[3,4,6,7,9]]],[["title","分布 / Distribution"],["yrange",[0,14]]],"box.png")
+変数 opts = [["用紙","A4"],["向き","横"],["余白",[24,40,28,40]],["文字サイズ",14]]
+もし a かつ b かつ c なら
+    変数 blocks = [["画像","dose.png",720],["座標文字",60,485,"Mean +/- SD",16],["罫線",60,495,780,495,2],["改ページ"],["画像","heat.png",720],["改ページ"],["画像","box.png",720]]
+    表示(P["配置帳票"]("research.pdf","研究データ / Sample data",opts,blocks))
+else
+    表示("Chart failed")
+終わり
