@@ -303,6 +303,7 @@ template<bool rich=false> static Value writePdf(int argc,Args a){
     check(!cairo_status(cr) && !cairo_surface_status(page.get()),"PDF保存失敗");
     return out.finish();
 }
-PLUGIN("hajimu_pdf",API("帳票","report",writePdf<>,3),API("作成","write",writePdf<>,2),
+#include "drawing.hpp"
+PLUGIN("hajimu_pdf",API("図面作成","drawing_mm",drawing::write,3),API("帳票","report",writePdf<>,3),API("作成","write",writePdf<>,2),
        API("複合帳票","rich_report",writePdf<true>,3),
        API("配置帳票","layout_report",writePdf<true>,4))
