@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "hajimu_pdf",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "A4 PDF帳票の生成",
   "author": "HajimuProject開発チーム",
   "license": "MIT",

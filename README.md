@@ -1,6 +1,6 @@
 # hajimu_pdf
 
-PDF reports for Hajimu · [v0.3.0](https://github.com/ReoShiozawa/hajimu_pdf/releases/tag/v0.3.0) · [API](#api) · [技術資料](docs/usage.md) · [変更履歴](CHANGELOG.md)
+PDF reports for Hajimu · [v0.4.0](https://github.com/ReoShiozawa/hajimu_pdf/releases/tag/v0.4.0) · [API](#api) · [技術資料](docs/usage.md) · [変更履歴](CHANGELOG.md)
 
 文字列配列をA4のPDFにします。帳票では表題とページ番号が各ページに入り、長い行は描画幅で折り返されます。
 

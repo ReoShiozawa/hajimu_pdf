@@ -1,4 +1,4 @@
-#define PACKAGE_VERSION "0.3.0"
+#define PACKAGE_VERSION "0.4.0"
 #include "common.hpp"
 #include "output.hpp"
 #include <cairo-pdf.h>
