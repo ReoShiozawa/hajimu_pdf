@@ -2,6 +2,7 @@
 #include "common.hpp"
 #include "output.hpp"
 #include <cairo-pdf.h>
+#include <cairo-svg.h>
 static cairo_status_t emit(void* out,const unsigned char* data,unsigned int count){
     try { static_cast<Output*>(out)->append(reinterpret_cast<const char*>(data),count); }
     catch(...){ return CAIRO_STATUS_WRITE_ERROR; }
@@ -304,6 +305,7 @@ template<bool rich=false> static Value writePdf(int argc,Args a){
     return out.finish();
 }
 #include "drawing.hpp"
-PLUGIN("hajimu_pdf",API("図面作成","drawing_mm",drawing::write,3),API("帳票","report",writePdf<>,3),API("作成","write",writePdf<>,2),
+PLUGIN("hajimu_pdf",API("図面作成","drawing_mm",drawing::write<false>,3),
+       API("SVG図面作成","drawing_svg",drawing::write<true>,3),API("帳票","report",writePdf<>,3),API("作成","write",writePdf<>,2),
        API("複合帳票","rich_report",writePdf<true>,3),
        API("配置帳票","layout_report",writePdf<true>,4))
