@@ -71,3 +71,5 @@ python3 stress.py pdf /path/to/nihongo
 ## ライセンス
 [MIT License](LICENSE) © 2026 Reo Shiozawa。
 [第三者の権利表示と再配布条件](THIRD_PARTY_NOTICES.txt)も参照してください。
+
+[mm指定のベクトル図面](docs/usage.md#用紙と線幅をmmで指定するベクトル図面)は、縮尺の違う図枠、円弧・ベジエ曲線、実寸の線幅と破線をPDFへ出力します。

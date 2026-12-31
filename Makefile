@@ -23,5 +23,7 @@ all: $(addprefix hajimu_,$(addsuffix .hjp,$(PACKAGES)))
 test: all
 	python3 stress.py pdf "$(HAJIMU)"
 	python3 tests/regression.py "$(HAJIMU)"
+	python3 tests/drawing.py "$(HAJIMU)"
+hajimu_pdf.hjp: pdf/drawing.hpp
 hajimu_%.hjp: %/plugin.cpp common.hpp $(wildcard db.hpp files.hpp output.hpp) $(SDK)/hajimu_plugin.h $(SDK)/hajimu_abi.h
 	$(CXX) $(CXXFLAGS) -I$(SDK) -I. -fPIC -shared $< $($*_FLAGS) -o $@
