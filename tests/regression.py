@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import zlib
+from result_channel import observe_lines
 
 runtime = Path(sys.argv[1]).resolve()
 plugin = Path(__file__).resolve().parents[1] / "hajimu_pdf.hjp"
@@ -12,10 +13,8 @@ plugin = Path(__file__).resolve().parents[1] / "hajimu_pdf.hjp"
 
 def run(source, expected):
     script = work / "report.jp"
-    script.write_text(f'取り込む "{plugin.as_posix()}" として P\n' + source + "\n", encoding="utf8")
-    result = subprocess.run([runtime, script], cwd=work, capture_output=True,
-                            encoding="utf8", timeout=60)
-    assert result.returncode == 0 and result.stdout.splitlines() == expected, result
+    lines = observe_lines(runtime, script, f'取り込む "{plugin.as_posix()}" として P\n' + source, work, 60)
+    assert lines == expected, (lines, expected)
 
 
 def chunk(name, data):

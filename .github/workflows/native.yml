@@ -33,8 +33,10 @@ jobs:
             pg_ctl -D "$PGHOST/db" -o "-k $PGHOST -h ''" -w start
             trap 'pg_ctl -D "$PGHOST/db" -m fast stop' EXIT
           fi
+          python3 tests/test_result_channel.py
           python3 stress.py "$PKG" ./nihongo
           python3 tests/regression.py ./nihongo
+          python3 tests/bounded_report.py ./nihongo
       - if: runner.os == 'Windows'
         uses: msys2/setup-msys2@v2
         with:
@@ -56,8 +58,10 @@ jobs:
             trap 'pg_ctl -D db -m fast stop' EXIT
           fi
           if [ "$PKG" = python ]; then export PYTHONHOME="$(cygpath -w /ucrt64)"; fi
+          python tests/test_result_channel.py
           python stress.py "$PKG" runtime/hajimu.exe
           python tests/regression.py runtime/hajimu.exe
+          python tests/bounded_report.py runtime/hajimu.exe
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ runner.os }}
