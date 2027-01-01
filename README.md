@@ -73,3 +73,11 @@ python3 stress.py pdf /path/to/nihongo
 [第三者の権利表示と再配布条件](THIRD_PARTY_NOTICES.txt)も参照してください。
 
 [mm指定のベクトル図面](docs/usage.md#用紙と線幅をmmで指定するベクトル図面)は、縮尺の違う図枠、円弧・ベジエ曲線、実寸の線幅と破線をPDFへ出力します。
+
+### 明示予算と文字境界付きの帳票・図面
+
+`bounded_layout_report(path,title,options,blocks,maxPages,maxBytes)` / 予算付き帳票 は既存配置帳票と同じDTO。最大1〜256頁・1KiB〜64MiBの出力と16MiBの本文文字量を指定した契約で制限します。既存 `layout_report` の上書き仕様とは独立し、**新規名だけ**に保存します。途中ページでの予算超過、欠落グリフ、不正表組、出力上限超過は失敗し、公開済みファイルを変更しません。同期・公開まで一時出力を使用。非同期の取消は対象外。
+
+`measure_text_mm(text,sizeMM)` / 図面文字計測 は図面と同じフォントの実測 [xBearing,yBearing,width,height,xAdvance] を紙面mmで返し、欠落字を拒否。図面命令 `["text_checked",x,y,sizeMM,text]` は従来textと同じ座標・サイズで、実際のink境界が紙面または図枠内に収まらない場合をエラーにします。旧text命令は変更しません。
+
+公式1.5.2/1.7.0で、100頁すべての日本語抽出・埋込Unicodeフォント、後半ページ失敗・予算/表/文字拒否・既存バイト保全を確認しました。フォントがない環境で代替を保証するものではなく、ライセンスを伴うフォント配布も行いません。

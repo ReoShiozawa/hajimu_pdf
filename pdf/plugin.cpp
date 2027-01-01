@@ -3,10 +3,36 @@
 #include "output.hpp"
 #include <cairo-pdf.h>
 #include <cairo-svg.h>
+#include <climits>
 static cairo_status_t emit(void* out,const unsigned char* data,unsigned int count){
     try { static_cast<Output*>(out)->append(reinterpret_cast<const char*>(data),count); }
     catch(...){ return CAIRO_STATUS_WRITE_ERROR; }
     return CAIRO_STATUS_SUCCESS;
+}
+// Cairoの書き込みcallbackで予算を監視する。上限を超えても一時ファイルだけが消える。
+struct ReportOutput {
+    Output& file;
+    size_t written=0,limit;
+};
+static cairo_status_t emitBoundedReport(void* ptr,const unsigned char* bytes,unsigned int count){
+    auto& state=*static_cast<ReportOutput*>(ptr);
+    if(state.written>state.limit||count>state.limit-state.written)return CAIRO_STATUS_WRITE_ERROR;
+    try{
+        state.file.append(reinterpret_cast<const char*>(bytes),count);
+        state.written+=count;
+        return CAIRO_STATUS_SUCCESS;
+    }catch(...){return CAIRO_STATUS_WRITE_ERROR;}
+}
+// glyph index 0は欠落字。選択されたフォントで描けない字を代替記号にしない。
+static void requireReportGlyphs(cairo_t* cr,const string& text){
+    if(text.empty())return;
+    check(text.size()<=65536,"1行のUTF-8予算超過");
+    cairo_glyph_t* raw=nullptr;int count=0;
+    auto status=cairo_scaled_font_text_to_glyphs(cairo_get_scaled_font(cr),0,0,text.data(),
+                                                   int(text.size()),&raw,&count,nullptr,nullptr,nullptr);
+    unique_ptr<cairo_glyph_t,decltype(&cairo_glyph_free)> glyphs(raw,cairo_glyph_free);
+    check(status==CAIRO_STATUS_SUCCESS,"本文をグリフに変換できません");
+    for(int i=0;i<count;++i)check(raw[i].index!=0,"選択フォントに対応文字がありません");
 }
 // LF・CRLF・CRは同じ論理改行。空行と末尾の改行は意図どおり残す。
 template<class Fn> static void eachLogicalLine(const string& text,Fn emitLine){
@@ -40,9 +66,12 @@ static shared_ptr<cairo_surface_t> loadImage(const string& path){
     check(!cairo_surface_status(image.get()),"PNG読込失敗 / PNG decode failed");
     return image;
 }
-template<bool rich=false> static Value writePdf(int argc,Args a){
+template<bool rich=false,bool bounded=false> static Value writePdf(int argc,Args a){
     string path=str(a[0]);
-    bool report=argc>=3,configured=argc==4;
+    bool report=argc>=3,configured=argc==4||bounded;
+    int pageLimit=bounded?integer(a[4],1,256):INT_MAX;
+    size_t byteLimit=bounded?size_t(integer(a[5],1024,64*1024*1024)):SIZE_MAX;
+    size_t textBudget=16*1024*1024;
     int paperW=595,paperH=842,left=45,right=45,top=36,bottom=32,size=12;
     bool landscape=false;
 #ifdef __APPLE__
@@ -94,14 +123,16 @@ template<bool rich=false> static Value writePdf(int argc,Args a){
     const int cellSize=configured?size:10,cellStep=cellSize+6;
     check(usable>=max(100,size*2) && limit-start>=max(64,2*size+16),"余白過大 / insufficient page area");
     string title=report?str(a[1]):"";
-    const auto& body=a[argc-1];
+    const auto& body=a[bounded?3:argc-1];
     int bodySize=len(body);
-    check(bodySize>0,"本文が空です");
+    check(bodySize>0&&(!bounded||bodySize<=100000),"本文が空または件数上限超過");
     auto forEachLine=[&](auto f){
         for(int i=0;i<bodySize;i++) eachLogicalLine(str(at(body,i)),f);
     };
     Output out(path);
-    shared_ptr<cairo_surface_t> page(cairo_pdf_surface_create_for_stream(emit,&out,paperW,paperH),cairo_surface_destroy);
+    ReportOutput reportOutput{out,0,byteLimit};
+    shared_ptr<cairo_surface_t> page(cairo_pdf_surface_create_for_stream(bounded?emitBoundedReport:emit,
+        bounded?static_cast<void*>(&reportOutput):static_cast<void*>(&out),paperW,paperH),cairo_surface_destroy);
     shared_ptr<cairo_t> ctx(cairo_create(page.get()),cairo_destroy);
     auto cr=ctx.get();
     cairo_select_font_face(cr,font.c_str(),CAIRO_FONT_SLANT_NORMAL,CAIRO_FONT_WEIGHT_NORMAL);
@@ -110,9 +141,14 @@ template<bool rich=false> static Value writePdf(int argc,Args a){
         cairo_pdf_surface_set_metadata(page.get(),CAIRO_PDF_METADATA_TITLE,title.c_str());
         int number=0,y=0;
         auto startPage=[&]{
-            if(number) cairo_show_page(cr);
+            check(number<pageLimit,"帳票のページ数上限");
+            if(number){
+                cairo_show_page(cr);
+                check(!cairo_status(cr)&&!cairo_surface_status(page.get()),"途中ページの保存失敗");
+            }
             ++number;
             cairo_set_font_size(cr,18);
+            if constexpr(bounded) requireReportGlyphs(cr,title);
             cairo_text_extents_t ext{};
             cairo_text_extents(cr,title.c_str(),&ext);
             check(ext.width<=usable-5,"表題が長すぎます");
@@ -130,12 +166,18 @@ template<bool rich=false> static Value writePdf(int argc,Args a){
         };
         auto emitLine=[&](const string& text){
             if(y>limit-size) startPage();
+            if constexpr(bounded) requireReportGlyphs(cr,text);
             cairo_move_to(cr,left,y);
             cairo_show_text(cr,text.c_str());
             y+=size+8;
         };
         startPage();
         auto wrap=[&](const string& line,double width,auto emitPart){
+            if constexpr(bounded){
+                check(line.size()<=65536&&line.size()<=textBudget,"本文の文字量上限");
+                textBudget-=line.size();
+                requireReportGlyphs(cr,line);
+            }
             string part;
             // UTF-8の継続バイトでは分割せず、フォントの実際の幅で折り返す。
             for(size_t i=0;i<line.size();){
@@ -176,6 +218,10 @@ template<bool rich=false> static Value writePdf(int argc,Args a){
                 check(!text.empty() && text.find_first_of("\r\n")==string::npos,"単一行 / single line");
                 cairo_save(cr);
                 cairo_set_font_size(cr,count==5?integer(at(block,4),6,96):size);
+                if constexpr(bounded){
+                    check(text.size()<=textBudget,"本文の文字量上限");textBudget-=text.size();
+                    requireReportGlyphs(cr,text);
+                }
                 cairo_text_extents_t ext{};
                 cairo_text_extents(cr,text.c_str(),&ext);
                 check(px>=0 && py>=0 && px<=paperW && py<=paperH &&
@@ -223,7 +269,7 @@ template<bool rich=false> static Value writePdf(int argc,Args a){
                 auto& headers=at(block,1);
                 auto& rows=at(block,2);
                 int columns=len(headers);
-                check(columns>=1 && columns<=12 && len(rows)>0,"表は1〜12列 / expected 1-12 columns and data");
+                check(columns>=1 && columns<=12 && len(rows)>0&&(!bounded||len(rows)<=100000),"表は1〜12列、行数予算あり");
                 double width=double(usable)/columns;
                 check(width>=cellSize*2+10,"セル幅不足 / narrow columns");
                 struct Row {
@@ -302,10 +348,11 @@ template<bool rich=false> static Value writePdf(int argc,Args a){
     cairo_show_page(cr);
     cairo_surface_finish(page.get());
     check(!cairo_status(cr) && !cairo_surface_status(page.get()),"PDF保存失敗");
-    return out.finish();
+    return out.finish(!bounded);
 }
 #include "drawing.hpp"
-PLUGIN("hajimu_pdf",API("図面作成","drawing_mm",drawing::write<false>,3),
+PLUGIN("hajimu_pdf",API("図面文字計測","measure_text_mm",drawing::measureText,2),API("図面作成","drawing_mm",drawing::write<false>,3),
        API("SVG図面作成","drawing_svg",drawing::write<true>,3),API("帳票","report",writePdf<>,3),API("作成","write",writePdf<>,2),
        API("複合帳票","rich_report",writePdf<true>,3),
-       API("配置帳票","layout_report",writePdf<true>,4))
+       API("配置帳票","layout_report",writePdf<true>,4),
+       API("予算付き帳票","bounded_layout_report",(writePdf<true,true>),6))
