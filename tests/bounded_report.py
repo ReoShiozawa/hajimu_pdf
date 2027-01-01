@@ -10,14 +10,30 @@ with tempfile.TemporaryDirectory() as td:
         lines=observe_lines(runtime,script,f'import "{plugin.as_posix()}" as P\n'+expr,d,40)
         return [json.loads(line) for line in lines]
     # Use function to generate explicit 100 pages; last page label checks prove complete output.
-    assert run('''
+    first=run('''
 var blocks=[["text","部品表 1"]]
 for i in range(2,101):
     append(blocks,["page"])
     append(blocks,["text","部品表 "+to_string(i)])
 end
 print(json_encode(P.bounded_layout_report("complete.pdf","部品明細",[["paper","A4"]],blocks,100,4194304)))
-''')==[True]
+print(json_encode(P.last_error()))
+''')
+    if first != [True,""]:
+        # Do not mask the failure or downgrade strict glyph checking. Report
+        # the plugin error plus one-page controls to distinguish font selection
+        # from pagination, storage and general runtime failure.
+        probes={}
+        for i,font in enumerate([None,"Noto Sans CJK JP","Meiryo","Yu Gothic","MS Gothic","Arial"]):
+            options=[] if font is None else [["font",font]]
+            for lang,value in [("ascii","Paper"),("ja","部品明細")]:
+                probe_call=','.join(json.dumps(v,ensure_ascii=False) for v in
+                         (f"diagnostic-{i}-{lang}.pdf",value,options,[["text",value]],1,1048576))
+                probes[str(font)+"/"+lang]=run(
+                    f'print(json_encode(P.bounded_layout_report({probe_call})))\n'
+                    'print(json_encode(P.last_error()))')
+        raise AssertionError({"bounded_100_page":first,"one_page_controls":probes})
+
     complete=d/'complete.pdf';before=complete.read_bytes()
     info=subprocess.check_output(['pdfinfo',complete],text=True)
     assert re.search(r'Pages:\s+100\b',info)
