@@ -54,9 +54,19 @@ with tempfile.TemporaryDirectory() as tmp:
         code+='\nP["write"]("breaks.pdf",["A\\rB\\r\\nC\\nD"])'
         code+='\nP["report"]("report-breaks.pdf","Line breaks",["A\\rB\\r\\nC\\nD"])'
     file=d/"run.jp"
-    file.write_text(code.replace("./hajimu_",base.as_posix()+"/hajimu_"),encoding="utf-8")
-    with resources:
-        r=subprocess.run([exe,file],cwd=d,timeout=90,capture_output=True,encoding="utf-8")
+    code=code.replace("./hajimu_",base.as_posix()+"/hajimu_")
+    if pkg=="pdf":
+        sys.path.insert(0,str(base/"tests"))
+        from result_channel import observe_lines
+        with resources:
+            observed=observe_lines(exe,file,code,d,90)
+    else:
+        file.write_text(code,encoding="utf-8")
+        with resources:
+            r=subprocess.run([exe,file],cwd=d,timeout=90,capture_output=True,encoding="utf-8")
+        if r.returncode:
+            raise RuntimeError((r.returncode,r.stdout[:600],r.stderr[:900]))
+        observed=r.stdout.splitlines()
     expected=(src/"expected.txt").read_text(encoding="utf-8").splitlines()
     if pkg=="serial" and os.name!="nt": expected+=["world","真","4","[255, 0, 128, 13, 10]","0","真"]
     if pkg=="browser":
@@ -87,8 +97,8 @@ with tempfile.TemporaryDirectory() as tmp:
         data=(d/"report.pdf").read_bytes()
         assert data.startswith(b"%PDF") and b"%%EOF" in data
         assert not list(d.glob(".hjp-*"))
-    if r.returncode or r.stdout.splitlines()!=expected:
-        raise RuntimeError((r.returncode,r.stdout[:600],r.stderr[:900],expected))
+    if observed!=expected:
+        raise RuntimeError((observed,expected))
     if pkg=="python":
         file.write_text(file.read_text(encoding="utf-8").splitlines()[0]+"\nP[\"version\"]()\n表示(P[\"last_error\"]() != \"\")\n",encoding="utf-8")
         bad=subprocess.run([exe,file],cwd=d,timeout=10,capture_output=True,encoding="utf-8",

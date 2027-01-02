@@ -14,6 +14,7 @@ struct Sheet {
     double pageW, pageH;
     size_t& budget;
     double ratio = 1, weight = 0.25, phase = 0;
+    double viewW=0,viewH=0;
     vector<double> dashes;
     bool inView = false;
 
@@ -138,6 +139,7 @@ struct Sheet {
             cairo_clip(cr);
             cairo_translate(cr,x,y);
             cairo_scale(cr,ratio,ratio);
+            viewW=w/ratio;viewH=h/ratio;
             inView = true;
         } else if (op == "end_view" && n == 1 && inView) {
             cairo_restore(cr);
@@ -164,13 +166,20 @@ struct Sheet {
         } else if (op == "dimension" && n == 9) {
             dimension(v(1,-1000000,1000000),v(2,-1000000,1000000),v(3,-1000000,1000000),v(4,-1000000,1000000),
                 v(5,-1000,1000),v(6,0.1,50),v(7,0.1,100),str(at(cmd,8)));
-        } else if (op == "text" && n == 5) {
+        } else if ((op == "text" || op == "text_checked") && n == 5) {
             double x=v(1,-1000000,1000000), y=v(2,-1000000,1000000), size=v(3,0.1,100);
             auto text = str(at(cmd,4));
             check(text.size() <= 4096 && text.find_first_of("\r\n") == string::npos,
                   "文字列は改行なし4096バイト以内です");
             cairo_set_font_size(cr,size/ratio);
             checkGlyphs(text);
+            if(op=="text_checked"){
+                cairo_text_extents_t ext{};cairo_text_extents(cr,text.c_str(),&ext);
+                const double w=inView?viewW:pageW,h=inView?viewH:pageH;
+                check(x+ext.x_bearing>=-1e-9&&y+ext.y_bearing>=-1e-9&&
+                      x+ext.x_bearing+ext.width<=w+1e-9&&y+ext.y_bearing+ext.height<=h+1e-9,
+                      "文字が紙面または図枠外です");
+            }
             cairo_move_to(cr,x,y);
             cairo_show_text(cr,text.c_str());
             cairo_new_path(cr);
@@ -181,6 +190,29 @@ struct Sheet {
     Sheet(cairo_t* c, double w, double h, size_t& limit): cr(c), pageW(w), pageH(h), budget(limit) {}
 };
 
+static void drawingFont(cairo_t* cr){
+#ifdef __APPLE__
+    cairo_select_font_face(cr,"Hiragino Sans",CAIRO_FONT_SLANT_NORMAL,CAIRO_FONT_WEIGHT_NORMAL);
+#else
+    cairo_select_font_face(cr,"Noto Sans CJK JP",CAIRO_FONT_SLANT_NORMAL,CAIRO_FONT_WEIGHT_NORMAL);
+#endif
+}
+// 紙面mmでの実フォントink boundsとadvance。描画と同じCairoフォントを使用する。
+static Value measureText(int,Args a){
+    auto text=str(a[0]);
+    check(text.size()<=4096&&text.find_first_of("\r\n")==string::npos,"文字列は単一行4096バイト以内");
+    double size=bounded(a[1],0.1,100);
+    unique_ptr<cairo_surface_t,decltype(&cairo_surface_destroy)> surface(
+        cairo_recording_surface_create(CAIRO_CONTENT_COLOR_ALPHA,nullptr),cairo_surface_destroy);
+    unique_ptr<cairo_t,decltype(&cairo_destroy)> ctx(cairo_create(surface.get()),cairo_destroy);
+    cairo_scale(ctx.get(),pointsPerMM,pointsPerMM);drawingFont(ctx.get());cairo_set_font_size(ctx.get(),size);
+    size_t budget=0;Sheet sheet(ctx.get(),0,0,budget);sheet.checkGlyphs(text);
+    cairo_text_extents_t ext{};cairo_text_extents(ctx.get(),text.c_str(),&ext);
+    check(cairo_status(ctx.get())==CAIRO_STATUS_SUCCESS,"フォント計測失敗");
+    auto result=hajimu_array();
+    for(double val:{ext.x_bearing,ext.y_bearing,ext.width,ext.height,ext.x_advance})hajimu_array_push(&result,hajimu_number(val));
+    return result;
+}
 static void renderSheet(cairo_surface_t* surface,double w,double h,const Value& ops,size_t& remaining){
     int m=len(ops);
     check(m>0,"ページに命令がありません");
@@ -188,11 +220,7 @@ static void renderSheet(cairo_surface_t* surface,double w,double h,const Value& 
     auto* cr=ctx.get();
     cairo_scale(cr,pointsPerMM,pointsPerMM);
     cairo_set_fill_rule(cr, CAIRO_FILL_RULE_EVEN_ODD);
-#ifdef __APPLE__
-    cairo_select_font_face(cr,"Hiragino Sans",CAIRO_FONT_SLANT_NORMAL,CAIRO_FONT_WEIGHT_NORMAL);
-#else
-    cairo_select_font_face(cr,"Noto Sans CJK JP",CAIRO_FONT_SLANT_NORMAL,CAIRO_FONT_WEIGHT_NORMAL);
-#endif
+    drawingFont(cr);
     Sheet sheet(cr,w,h,remaining);
     for(int j=0;j<m;++j) sheet.command(at(ops,j));
     check(!sheet.inView,"end_viewがありません");
