@@ -13,10 +13,14 @@ static cairo_status_t emit(void* out,const unsigned char* data,unsigned int coun
 struct ReportOutput {
     Output& file;
     size_t written=0,limit;
+    bool limitExceeded=false;
 };
 static cairo_status_t emitBoundedReport(void* ptr,const unsigned char* bytes,unsigned int count){
     auto& state=*static_cast<ReportOutput*>(ptr);
-    if(state.written>state.limit||count>state.limit-state.written)return CAIRO_STATUS_WRITE_ERROR;
+    if(state.written>state.limit||count>state.limit-state.written){
+        state.limitExceeded=true;
+        return CAIRO_STATUS_WRITE_ERROR;
+    }
     try{
         state.file.append(reinterpret_cast<const char*>(bytes),count);
         state.written+=count;
@@ -78,6 +82,11 @@ template<bool rich=false,bool bounded=false> static Value writePdf(int argc,Args
     string font="Hiragino Sans";
 #else
     string font="Noto Sans CJK JP";
+#endif
+#ifdef _WIN32
+    // 厳密な帳票だけ、Windowsの標準日本語フォントを既定にする。
+    // 既存の帳票・図面の文字幅は変更しない。明示指定も上書きしない。
+    if constexpr(bounded) font="Yu Gothic";
 #endif
     if(configured){
         auto& opts=a[2];
@@ -144,6 +153,7 @@ template<bool rich=false,bool bounded=false> static Value writePdf(int argc,Args
             check(number<pageLimit,"帳票のページ数上限");
             if(number){
                 cairo_show_page(cr);
+                if constexpr(bounded) check(!reportOutput.limitExceeded,"PDF出力バイト数上限");
                 check(!cairo_status(cr)&&!cairo_surface_status(page.get()),"途中ページの保存失敗");
             }
             ++number;
@@ -347,6 +357,7 @@ template<bool rich=false,bool bounded=false> static Value writePdf(int argc,Args
     }
     cairo_show_page(cr);
     cairo_surface_finish(page.get());
+    if constexpr(bounded) check(!reportOutput.limitExceeded,"PDF出力バイト数上限");
     check(!cairo_status(cr) && !cairo_surface_status(page.get()),"PDF保存失敗");
     return out.finish(!bounded);
 }
