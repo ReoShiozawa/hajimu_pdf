@@ -8,6 +8,9 @@ import sys
 import tempfile
 from pathlib import Path
 from result_channel import observe_lines
+# Windows CIの標準出力がCP1252でも、日本語エラーのログはUTF-8にする。
+sys.stdout.reconfigure(encoding="utf-8")
+sys.stderr.reconfigure(encoding="utf-8")
 runtime=Path(sys.argv[1]).resolve()
 plugin=Path(sys.argv[2]).resolve() if len(sys.argv)>2 else Path(__file__).resolve().parents[1]/'hajimu_pdf.hjp'
 with tempfile.TemporaryDirectory() as td:
